@@ -211,7 +211,38 @@ export interface GoalStatus {
   detail: string;
 }
 
+export interface PrescriptionWithExercise extends ExercisePrescription {
+  exercise: Exercise;
+}
+
+export interface ProgrammeDayWithPrescriptions extends ProgrammeDay {
+  prescriptions: PrescriptionWithExercise[];
+}
+
 export interface ProgrammeTree {
   programme: Programme;
-  days: (ProgrammeDay & { prescriptions: ExercisePrescription[] })[];
+  days: ProgrammeDayWithPrescriptions[];
+}
+
+export interface ExerciseHistoryEntry {
+  session: ExerciseSession;
+  sets: SetRecord[];
+  date: DateStr;
+}
+
+export interface ProgrammeSaveInput {
+  name: string;
+  days: {
+    day_of_week: number;
+    label: string;
+    prescriptions: {
+      exercise_id: string;
+      progression_config: ProgressionConfig;
+      rep_min: number | null;
+      rep_max: number | null;
+      weight_kg: number | null;
+      assistance_kg: number | null;
+      time_sec: number | null;
+    }[];
+  }[];
 }
