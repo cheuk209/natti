@@ -23,6 +23,7 @@ export type RunType = 'easy' | 'interval';
 export type VolumeTrend = 'up' | 'down' | 'flat' | 'none';
 
 export interface ProgressionConfig {
+  sets?: number;
   incrementKg?: number;
   assistDecrementKg?: number;
   rirTarget?: number;
@@ -175,6 +176,7 @@ export interface RecoveryInput {
   sleepHours?: number | null;
   lastSessionFeltHard: boolean;
   recentVolumeTrend?: VolumeTrend;
+  consecutiveLowEnergy?: number;
 }
 
 export type RecoveryLevel = 'RED' | 'AMBER' | 'GREEN';
@@ -183,6 +185,17 @@ export interface RecoverySignal {
   level: RecoveryLevel;
   reasons: string[];
   guidance: string[];
+}
+
+export interface ProgressionPrescription {
+  progression_config: ProgressionConfig;
+  rep_min: number | null;
+  rep_max: number | null;
+  weight_kg: number | null;
+  assistance_kg: number | null;
+  time_sec: number | null;
+  progression_model: ProgressionModel;
+  prescribed_sets: number;
 }
 
 export interface ProgressionRecommendation {
@@ -229,6 +242,8 @@ export interface ExerciseHistoryEntry {
   sets: SetRecord[];
   date: DateStr;
 }
+
+export type SessionTemplate = Omit<ExerciseSession, 'id' | 'workout_session_id'>;
 
 export interface ProgrammeSaveInput {
   name: string;

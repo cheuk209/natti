@@ -76,29 +76,29 @@ export async function seedIfEmpty(adapter: DbAdapter): Promise<void> {
         label: 'Push',
         day_of_week: 0,
         prescriptions: [
-          ['Barbell Bench Press', 5, 8, 40, null, null, { incrementKg: 2.5 }],
-          ['Overhead Press', 6, 10, 25, null, null, { incrementKg: 2.5 }],
-          ['Push-Up', 10, 10, null, null, null, { testEveryDays: 21 }],
+          ['Barbell Bench Press', 5, 8, 40, null, null, { sets: 3, incrementKg: 2.5 }],
+          ['Overhead Press', 6, 10, 25, null, null, { sets: 3, incrementKg: 2.5 }],
+          ['Push-Up', 10, 10, null, null, null, { sets: 3, testEveryDays: 21 }],
         ],
       },
       {
         label: 'Pull',
         day_of_week: 1,
         prescriptions: [
-          ['Barbell Row', 6, 10, 40, null, null, { incrementKg: 2.5 }],
-          ['Lat Pulldown', 8, 12, 35, null, null, { incrementKg: 2.5 }],
-          ['Assisted Pull-Up', 3, 5, null, 30, null, { assistDecrementKg: 2.5 }],
-          ['Face Pull', 15, 20, null, null, null, { incrementKg: 2.5 }],
+          ['Barbell Row', 6, 10, 40, null, null, { sets: 3, incrementKg: 2.5 }],
+          ['Lat Pulldown', 8, 12, 35, null, null, { sets: 3, incrementKg: 2.5 }],
+          ['Assisted Pull-Up', 3, 5, null, 30, null, { sets: 3, assistDecrementKg: 2.5 }],
+          ['Face Pull', 15, 20, null, null, null, { sets: 3, incrementKg: 2.5 }],
         ],
       },
       {
         label: 'Legs',
         day_of_week: 3,
         prescriptions: [
-          ['Barbell Back Squat', 5, 8, 50, null, null, { incrementKg: 2.5 }],
-          ['RDL', 6, 10, 40, null, null, { incrementKg: 2.5 }],
-          ['DB Split Squat', 8, 12, 10, null, null, { incrementKg: 2.5 }],
-          ['Plank', null, null, null, null, 60, {}],
+          ['Barbell Back Squat', 5, 8, 50, null, null, { sets: 3, incrementKg: 2.5 }],
+          ['RDL', 6, 10, 40, null, null, { sets: 3, incrementKg: 2.5 }],
+          ['DB Split Squat', 8, 12, 10, null, null, { sets: 3, incrementKg: 2.5 }],
+          ['Plank', null, null, null, null, 60, { sets: 3 }],
         ],
       },
       {
@@ -106,8 +106,8 @@ export async function seedIfEmpty(adapter: DbAdapter): Promise<void> {
         day_of_week: 5,
         prescriptions: [
           ['Brisk Walk', null, null, null, null, 1800, {}],
-          ['Couch Stretch', null, null, null, null, 60, {}],
-          ['90/90 Hip Mobility', null, null, null, null, 60, {}],
+          ['Couch Stretch', null, null, null, null, 60, { sets: 2 }],
+          ['90/90 Hip Mobility', null, null, null, null, 60, { sets: 2 }],
         ],
       },
     ];
