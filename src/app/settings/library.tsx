@@ -19,6 +19,7 @@ import {
   type ExerciseInput,
 } from '@/lib/repositories/exercises';
 import { useRefresh } from '@/hooks/useRefresh';
+import { emit } from '@/lib/bus';
 import { colors, radius, spacing, typeScale } from '@/theme';
 import type { Category, Equipment, Exercise, Pattern, ProgressionModel } from '@/types';
 
@@ -193,12 +194,17 @@ export default function LibraryScreen() {
   });
 
   const handleSave = async (input: ExerciseInput) => {
-    if (editor?.mode === 'edit') {
-      await updateExercise(db, editor.exercise.id, input);
-    } else {
-      await createExercise(db, input);
+    try {
+      if (editor?.mode === 'edit') {
+        await updateExercise(db, editor.exercise.id, input);
+      } else {
+        await createExercise(db, input);
+      }
+      emit('data-changed');
+      setEditor(null);
+    } catch (err) {
+      Alert.alert('Save failed', err instanceof Error ? err.message : 'Unknown error');
     }
-    setEditor(null);
   };
 
   const handleDelete = (exercise: Exercise) => {
@@ -211,6 +217,7 @@ export default function LibraryScreen() {
           void (async () => {
             try {
               await deleteExercise(db, exercise.id);
+              emit('data-changed');
             } catch (err) {
               Alert.alert('Cannot delete', err instanceof Error ? err.message : 'Unknown error');
             }
