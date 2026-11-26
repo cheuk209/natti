@@ -1,5 +1,6 @@
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Polyline, Rect } from 'react-native-svg';
+import { addDays, todayLocal } from '@/lib/dates';
 import { useProgress } from '@/hooks/useProgress';
 import { GoalProgressCard } from '@/components/GoalProgressCard';
 import { colors, radius, spacing, typeScale } from '@/theme';
@@ -111,7 +112,9 @@ export default function ProgressScreen() {
     );
   }
 
-  const weeklySessions = progress.weeks.map((w) => w.sessions);
+  const cutoff = addDays(todayLocal(), -30);
+  const recentWeeks = progress.weeks.filter((w) => w.weekStart >= cutoff);
+  const weeklySessions = recentWeeks.map((w) => w.sessions);
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
@@ -130,13 +133,13 @@ export default function ProgressScreen() {
         <View style={styles.statRow}>
           <View style={styles.statCell}>
             <Text style={styles.statValue}>
-              {progress.weeks.length ? Math.max(...weeklySessions) : 0}
+              {recentWeeks.length ? Math.max(...weeklySessions) : 0}
             </Text>
             <Text style={styles.statLabel}>Sessions / week (best)</Text>
           </View>
           <View style={styles.statCell}>
             <Text style={styles.statValue}>
-              {progress.weeks.reduce((a, w) => a + w.timedSec, 0)}
+              {recentWeeks.reduce((a, w) => a + w.timedSec, 0)}
             </Text>
             <Text style={styles.statLabel}>Timed seconds (total)</Text>
           </View>
