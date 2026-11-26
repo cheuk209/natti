@@ -1,6 +1,6 @@
 import type { DbAdapter } from '@/lib/adapter';
 import { newId } from '@/lib/id';
-import { nowIso } from '@/lib/dates';
+import { addDays, nowIso } from '@/lib/dates';
 import type { RecoveryCheckin, RecoveryInput } from '@/types';
 
 interface CheckinRow {
@@ -65,16 +65,25 @@ export async function upsertCheckin(adapter: DbAdapter, date: string, input: Rec
   };
 }
 
-/** Number of consecutive check-ins with energy <= 2 immediately before `date`. */
+/**
+ * Number of consecutive low-energy days (energy <= 2) ending at the day
+ * before `date`. Walks back one calendar day at a time, so a gap of more
+ * than one day (a missing or non-low check-in) breaks the run.
+ */
 export async function consecutiveLowEnergyBefore(adapter: DbAdapter, date: string): Promise<number> {
   const rows = await adapter.getAllAsync<{ date: string; energy: number }>(
-    'SELECT date, energy FROM recovery_checkins WHERE date < ? ORDER BY date DESC',
+    'SELECT date, energy FROM recovery_checkins WHERE date < ?',
     [date],
   );
+  const energyByDate = new Map(rows.map((r) => [r.date, r.energy]));
+
   let count = 0;
-  for (const r of rows) {
-    if (r.energy <= 2) count += 1;
-    else break;
+  let cursor = addDays(date, -1);
+  while (true) {
+    const energy = energyByDate.get(cursor);
+    if (energy == null || energy > 2) break;
+    count += 1;
+    cursor = addDays(cursor, -1);
   }
   return count;
 }

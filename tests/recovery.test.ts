@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateRecovery } from '@/lib/engines/recovery';
+import { consecutiveLowEnergyBefore, upsertCheckin } from '@/lib/repositories/recovery';
+import { createTestDb } from './testDb';
 
 describe('recovery engine', () => {
   it('GREEN when everything is fine', () => {
@@ -45,8 +47,39 @@ describe('recovery engine', () => {
     expect(r.guidance.some((g) => g.includes('healthcare professional'))).toBe(true);
   });
 
-  it('does not add referral below the threshold', () => {
+  it('fires referral on 3 consecutive low days including today', () => {
     const r = evaluateRecovery({ energy: 2, soreness: 2, lastSessionFeltHard: false, consecutiveLowEnergy: 2 });
+    expect(r.guidance.some((g) => g.includes('healthcare professional'))).toBe(true);
+  });
+
+  it('does not add referral below the threshold', () => {
+    const r = evaluateRecovery({ energy: 2, soreness: 2, lastSessionFeltHard: false, consecutiveLowEnergy: 1 });
     expect(r.guidance.some((g) => g.includes('healthcare professional'))).toBe(false);
+  });
+});
+
+describe('recovery consecutive low-energy run', () => {
+  it('counts consecutive calendar days ending the day before date', async () => {
+    const db = await createTestDb();
+    await upsertCheckin(db, '2025-06-04', { energy: 2, soreness: 1, lastSessionFeltHard: false });
+    await upsertCheckin(db, '2025-06-05', { energy: 2, soreness: 1, lastSessionFeltHard: false });
+    await upsertCheckin(db, '2025-06-06', { energy: 2, soreness: 1, lastSessionFeltHard: false });
+    expect(await consecutiveLowEnergyBefore(db, '2025-06-07')).toBe(3);
+  });
+
+  it('breaks the run on a calendar gap (Mon low + Thu low + Fri low)', async () => {
+    const db = await createTestDb();
+    await upsertCheckin(db, '2025-06-02', { energy: 2, soreness: 1, lastSessionFeltHard: false }); // Mon
+    await upsertCheckin(db, '2025-06-05', { energy: 2, soreness: 1, lastSessionFeltHard: false }); // Thu
+    await upsertCheckin(db, '2025-06-06', { energy: 2, soreness: 1, lastSessionFeltHard: false }); // Fri
+    expect(await consecutiveLowEnergyBefore(db, '2025-06-07')).toBe(2);
+  });
+
+  it('breaks the run at a non-low day', async () => {
+    const db = await createTestDb();
+    await upsertCheckin(db, '2025-06-04', { energy: 2, soreness: 1, lastSessionFeltHard: false });
+    await upsertCheckin(db, '2025-06-05', { energy: 4, soreness: 1, lastSessionFeltHard: false });
+    await upsertCheckin(db, '2025-06-06', { energy: 2, soreness: 1, lastSessionFeltHard: false });
+    expect(await consecutiveLowEnergyBefore(db, '2025-06-07')).toBe(1);
   });
 });

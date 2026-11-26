@@ -38,7 +38,7 @@ export function evaluateRecovery(input: RecoveryInput): RecoverySignal {
   else if (level === 'AMBER') guidance.push('Consider a lighter session (reduce weight or volume)');
   else guidance.push('Proceed as planned');
 
-  if ((input.consecutiveLowEnergy ?? 0) >= 3) {
+  if ((input.consecutiveLowEnergy ?? 0) + (input.energy <= 2 ? 1 : 0) >= 3) {
     guidance.push('Energy has been low for several days in a row — consider consulting a healthcare professional.');
   }
 
