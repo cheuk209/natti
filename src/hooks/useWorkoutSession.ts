@@ -6,6 +6,7 @@ import { buildSessionTemplate } from '@/lib/engines/programme-service';
 import {
   deleteWorkoutSession,
   getExerciseSessionsByWorkout,
+  getInProgressWorkoutForDate,
   insertExerciseSession,
   insertSetRecord,
   insertWorkoutSession,
@@ -33,11 +34,15 @@ export function useWorkoutSession() {
   const db = useDb();
 
   const start = async (day: ProgrammeDayWithPrescriptions): Promise<string> => {
+    const date = todayLocal();
+    const existing = await getInProgressWorkoutForDate(db, date);
+    if (existing) return existing.id;
+
     const id = newId();
     const ws: WorkoutSession = {
       id,
       programme_day_id: day.id,
-      date: todayLocal(),
+      date,
       status: 'in_progress',
       started_at: nowIso(),
       ended_at: null,

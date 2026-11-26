@@ -1,4 +1,5 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useDb } from '@/lib/dbProvider';
 import { emit } from '@/lib/bus';
@@ -19,6 +20,7 @@ export default function TodayScreen() {
   const today = useToday();
   const progress = useProgress();
   const { start } = useWorkoutSession();
+  const [starting, setStarting] = useState(false);
 
   const signal = today?.checkin
     ? evaluateRecovery({
@@ -38,8 +40,16 @@ export default function TodayScreen() {
   };
 
   const handleStart = async (day: ProgrammeDayWithPrescriptions) => {
-    const id = await start(day);
-    router.push({ pathname: '/workout/[sessionId]', params: { sessionId: id } });
+    if (starting) return;
+    setStarting(true);
+    try {
+      const id = await start(day);
+      router.push({ pathname: '/workout/[sessionId]', params: { sessionId: id } });
+    } catch (err) {
+      Alert.alert('Could not start workout', err instanceof Error ? err.message : 'Unknown error');
+    } finally {
+      setStarting(false);
+    }
   };
 
   return (
@@ -48,6 +58,7 @@ export default function TodayScreen() {
 
       <TodayWorkoutCard
         day={today?.todayDay ?? null}
+        starting={starting}
         onStart={handleStart}
         onLogRun={() => router.push('/train')}
       />

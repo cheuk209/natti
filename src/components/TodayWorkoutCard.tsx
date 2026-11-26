@@ -23,10 +23,12 @@ function formatTarget(p: ProgrammeDayWithPrescriptions['prescriptions'][number])
 
 export function TodayWorkoutCard({
   day,
+  starting,
   onStart,
   onLogRun,
 }: {
   day: ProgrammeDayWithPrescriptions | null;
+  starting?: boolean;
   onStart: (day: ProgrammeDayWithPrescriptions) => void;
   onLogRun: () => void;
 }) {
@@ -53,8 +55,12 @@ export function TodayWorkoutCard({
           </View>
         ))}
       </View>
-      <Pressable style={styles.primaryButton} onPress={() => onStart(day)}>
-        <Text style={styles.primaryButtonText}>Start workout</Text>
+      <Pressable
+        style={[styles.primaryButton, starting && styles.primaryButtonDisabled]}
+        onPress={() => onStart(day)}
+        disabled={starting}
+      >
+        <Text style={styles.primaryButtonText}>{starting ? 'Starting…' : 'Start workout'}</Text>
       </Pressable>
     </View>
   );
@@ -102,6 +108,9 @@ const styles = StyleSheet.create({
     color: colors.bg,
     fontSize: typeScale.md,
     fontWeight: '700',
+  },
+  primaryButtonDisabled: {
+    opacity: 0.5,
   },
   secondaryButton: {
     borderColor: colors.primary,

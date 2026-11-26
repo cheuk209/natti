@@ -164,6 +164,14 @@ export async function getWorkoutSession(adapter: DbAdapter, id: string): Promise
   return rows.length ? mapWorkout(rows[0]) : null;
 }
 
+export async function getInProgressWorkoutForDate(adapter: DbAdapter, date: string): Promise<WorkoutSession | null> {
+  const rows = await adapter.getAllAsync<WorkoutRow>(
+    `SELECT ${WS_COLS} FROM workout_sessions WHERE status = 'in_progress' AND date = ? ORDER BY started_at DESC LIMIT 1`,
+    [date],
+  );
+  return rows.length ? mapWorkout(rows[0]) : null;
+}
+
 export async function getExerciseSessionsByWorkout(adapter: DbAdapter, workoutSessionId: string): Promise<ExerciseSession[]> {
   const rows = await adapter.getAllAsync<ExerciseSessionRow>(
     `SELECT ${ES_COLS} FROM exercise_sessions WHERE workout_session_id = ? ORDER BY position`,
