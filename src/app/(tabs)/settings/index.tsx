@@ -57,13 +57,24 @@ export default function SettingsScreen() {
     }
   };
 
-  const handleImport = async () => {
-    try {
-      const result = await importFromPicker();
-      Alert.alert(result.ok ? 'Import complete' : 'Import failed', result.message);
-    } catch (err) {
-      Alert.alert('Import failed', err instanceof Error ? err.message : 'Unknown error');
-    }
+  const handleImport = () => {
+    const runImport = async () => {
+      try {
+        const result = await importFromPicker();
+        Alert.alert(result.ok ? 'Import complete' : 'Import failed', result.message);
+      } catch (err) {
+        Alert.alert('Import failed', err instanceof Error ? err.message : 'Unknown error');
+      }
+    };
+
+    Alert.alert(
+      'Import data?',
+      'Import will replace all current data. A backup is saved before import. Continue?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Continue', style: 'destructive', onPress: () => void runImport() },
+      ],
+    );
   };
 
   return (

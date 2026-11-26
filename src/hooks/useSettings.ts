@@ -55,9 +55,17 @@ export function useSettings() {
     try {
       const text = await new File(asset.uri).text();
       const parsed: unknown = JSON.parse(text);
+
+      // Snapshot the current database before replacing it. If this fails we
+      // abort the import rather than risk losing the user's data.
+      const backupPayload = await exportData(db);
+      const backupFile = new File(Paths.cache, `natti-backup-${Date.now()}.json`);
+      backupFile.create({ overwrite: true });
+      await backupFile.write(JSON.stringify(backupPayload, null, 2));
+
       await importData(db, parsed);
       emit('data-changed');
-      return { ok: true, message: 'Data imported' };
+      return { ok: true, message: `Data imported (backup saved as ${backupFile.name})` };
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Import failed';
       return { ok: false, message };
