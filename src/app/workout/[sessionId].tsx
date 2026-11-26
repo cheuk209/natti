@@ -13,12 +13,15 @@ import {
   getWorkoutSession,
   listAllExerciseHistory,
 } from '@/lib/repositories/sessions';
+import { listExercises } from '@/lib/repositories/exercises';
 import { evaluateProgression } from '@/lib/engines/progression';
 import { ProgressionHint } from '@/components/ProgressionHint';
 import { RestTimer } from '@/components/RestTimer';
 import { SetLogger } from '@/components/SetLogger';
+import { SubstituteSheet } from '@/components/SubstituteSheet';
 import { colors, radius, spacing, typeScale } from '@/theme';
 import type {
+  Exercise,
   ExerciseHistoryEntry,
   ExerciseSession,
   ProgressionPrescription,
@@ -104,10 +107,12 @@ export default function WorkoutScreen() {
   const tick = useRefresh();
   const params = useLocalSearchParams<{ sessionId: string }>();
   const sessionId = Array.isArray(params.sessionId) ? params.sessionId[0] : params.sessionId;
-  const { logSet, complete, abandon, deleteSession } = useWorkoutSession();
+  const { logSet, complete, abandon, deleteSession, addSubstituteExercise } = useWorkoutSession();
 
   const [view, setView] = useState<WorkoutView | null>(null);
   const [rest, setRest] = useState<{ startedAt: number; durationSec: number } | null>(null);
+  const [allExercises, setAllExercises] = useState<Exercise[]>([]);
+  const [substituteTarget, setSubstituteTarget] = useState<Exercise | null>(null);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -119,6 +124,16 @@ export default function WorkoutScreen() {
       cancelled = true;
     };
   }, [db, sessionId, tick]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void listExercises(db).then((result) => {
+      if (!cancelled) setAllExercises(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [db, tick]);
 
   if (!view) {
     return (
@@ -163,6 +178,7 @@ export default function WorkoutScreen() {
   };
 
   return (
+    <>
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
       {readOnly && (
         <Text style={styles.statusBanner}>
@@ -198,6 +214,14 @@ export default function WorkoutScreen() {
               onLogSet={(input) => handleLogSet(ex.session, input)}
             />
             <ProgressionHint recommendation={recommendation} />
+            {!readOnly && allExercises.some((e) => e.id === ex.session.exercise_id) && (
+              <Pressable
+                style={styles.substituteButton}
+                onPress={() => setSubstituteTarget(allExercises.find((e) => e.id === ex.session.exercise_id) ?? null)}
+              >
+                <Text style={styles.substituteText}>Substitute exercise</Text>
+              </Pressable>
+            )}
           </View>
         );
       })}
@@ -216,6 +240,18 @@ export default function WorkoutScreen() {
         </View>
       )}
     </ScrollView>
+    {substituteTarget && (
+      <SubstituteSheet
+        visible
+        current={substituteTarget}
+        all={allExercises}
+        onSelect={(exercise) => {
+          void addSubstituteExercise(view.workout.id, exercise);
+        }}
+        onClose={() => setSubstituteTarget(null)}
+      />
+    )}
+    </>
   );
 }
 
@@ -296,5 +332,16 @@ const styles = StyleSheet.create({
   deleteText: {
     color: colors.red,
     fontSize: typeScale.md,
+  },
+  substituteButton: {
+    borderColor: colors.primary,
+    borderWidth: 1,
+    borderRadius: radius,
+    padding: spacing.s,
+    alignItems: 'center',
+  },
+  substituteText: {
+    color: colors.primary,
+    fontSize: typeScale.sm,
   },
 });
