@@ -64,11 +64,14 @@ export function SetLogger({
     } else {
       const repCount = int(reps);
       if (repCount == null || repCount <= 0) return;
+      const weightKg = num(weight);
+      const assistanceKg = num(assistance);
+      if ((weightKg != null && weightKg < 0) || (assistanceKg != null && assistanceKg < 0)) return;
       onLogSet({
         set_number: sets.length + 1,
         reps: repCount,
-        weight_kg: num(weight),
-        assistance_kg: num(assistance),
+        weight_kg: weightKg,
+        assistance_kg: assistanceKg,
         duration_sec: null,
         rir: int(rir),
         is_max_rep_test: maxTest,

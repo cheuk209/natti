@@ -12,6 +12,16 @@ function parseMmSs(value: string): number | null {
   return mins * 60 + secs;
 }
 
+function isValidDate(value: string): boolean {
+  const match = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const d = new Date(year, month - 1, day);
+  return d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day;
+}
+
 export interface RunLogInput {
   date: string;
   run_type: RunType;
@@ -36,6 +46,7 @@ export function RunLogSheet({
   const [notes, setNotes] = useState('');
 
   const submit = () => {
+    if (!isValidDate(date)) return;
     const durationSec = parseMmSs(duration);
     if (durationSec == null || durationSec <= 0) return;
     const distanceNum = Number.parseFloat(distance);
