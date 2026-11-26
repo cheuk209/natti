@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -45,7 +46,7 @@ function numOrNull(s: string): number | null {
   const t = s.trim();
   if (!t) return null;
   const n = Number.parseFloat(t);
-  return Number.isFinite(n) ? n : null;
+  return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
 function numOrUndefined(s: string): number | undefined {
@@ -168,6 +169,10 @@ export default function ProgrammeScreen() {
   };
 
   const addDay = () => {
+    if (exercises.length === 0) {
+      Alert.alert('No exercises', 'Add exercises in the library before building a programme.');
+      return;
+    }
     const used = new Set(days.map((d) => d.day_of_week));
     const free = WEEKDAYS.findIndex((_, i) => !used.has(i));
     if (free === -1) return;
@@ -180,6 +185,10 @@ export default function ProgrammeScreen() {
   };
 
   const addPrescription = (dayKey: string) => {
+    if (exercises.length === 0) {
+      Alert.alert('No exercises', 'Add exercises in the library before building a programme.');
+      return;
+    }
     const firstExercise = exercises[0]?.id ?? '';
     setDays((prev) =>
       prev.map((d) =>
@@ -203,42 +212,50 @@ export default function ProgrammeScreen() {
   };
 
   const handleSave = async () => {
-    const input: ProgrammeSaveInput = {
-      name: name.trim() || 'Programme',
-      days: days
-        .filter((d) => d.prescriptions.length > 0)
-        .map((d) => ({
-          day_of_week: d.day_of_week,
-          label: d.label.trim() || WEEKDAYS[d.day_of_week],
-          prescriptions: d.prescriptions.map((p) => {
-            const cfg: ProgressionConfig = {};
-            const sets = numOrUndefined(p.sets);
-            const incrementKg = numOrUndefined(p.incrementKg);
-            const rirTarget = numOrUndefined(p.rirTarget);
-            const assistDecrementKg = numOrUndefined(p.assistDecrementKg);
-            const testEveryDays = numOrUndefined(p.testEveryDays);
-            const restSec = numOrUndefined(p.restSec);
-            if (sets != null) cfg.sets = sets;
-            if (incrementKg != null) cfg.incrementKg = incrementKg;
-            if (rirTarget != null) cfg.rirTarget = rirTarget;
-            if (assistDecrementKg != null) cfg.assistDecrementKg = assistDecrementKg;
-            if (testEveryDays != null) cfg.testEveryDays = testEveryDays;
-            if (restSec != null) cfg.restSec = restSec;
+    try {
+      if (days.some((d) => d.prescriptions.some((p) => !p.exercise_id))) {
+        Alert.alert('Choose exercises', 'Each exercise row needs a selected exercise before saving.');
+        return;
+      }
+      const input: ProgrammeSaveInput = {
+        name: name.trim() || 'Programme',
+        days: days
+          .filter((d) => d.prescriptions.length > 0)
+          .map((d) => ({
+            day_of_week: d.day_of_week,
+            label: d.label.trim() || WEEKDAYS[d.day_of_week],
+            prescriptions: d.prescriptions.map((p) => {
+              const cfg: ProgressionConfig = {};
+              const sets = numOrUndefined(p.sets);
+              const incrementKg = numOrUndefined(p.incrementKg);
+              const rirTarget = numOrUndefined(p.rirTarget);
+              const assistDecrementKg = numOrUndefined(p.assistDecrementKg);
+              const testEveryDays = numOrUndefined(p.testEveryDays);
+              const restSec = numOrUndefined(p.restSec);
+              if (sets != null) cfg.sets = sets;
+              if (incrementKg != null) cfg.incrementKg = incrementKg;
+              if (rirTarget != null) cfg.rirTarget = rirTarget;
+              if (assistDecrementKg != null) cfg.assistDecrementKg = assistDecrementKg;
+              if (testEveryDays != null) cfg.testEveryDays = testEveryDays;
+              if (restSec != null) cfg.restSec = restSec;
 
-            return {
-              exercise_id: p.exercise_id,
-              progression_config: cfg,
-              rep_min: p.timed ? null : numOrNull(p.rep_min),
-              rep_max: p.timed ? null : numOrNull(p.rep_max),
-              weight_kg: p.timed ? null : numOrNull(p.weight_kg),
-              assistance_kg: p.timed ? null : numOrNull(p.assistance_kg),
-              time_sec: p.timed ? numOrNull(p.time_sec) : null,
-            };
-          }),
-        })),
-    };
-    await save(input);
-    router.back();
+              return {
+                exercise_id: p.exercise_id,
+                progression_config: cfg,
+                rep_min: p.timed ? null : numOrNull(p.rep_min),
+                rep_max: p.timed ? null : numOrNull(p.rep_max),
+                weight_kg: p.timed ? null : numOrNull(p.weight_kg),
+                assistance_kg: p.timed ? null : numOrNull(p.assistance_kg),
+                time_sec: p.timed ? numOrNull(p.time_sec) : null,
+              };
+            }),
+          })),
+      };
+      await save(input);
+      router.back();
+    } catch (err) {
+      Alert.alert('Save failed', err instanceof Error ? err.message : 'Could not save the programme. No changes were applied.');
+    }
   };
 
   const filteredExercises = exercises.filter((e) =>
