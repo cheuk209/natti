@@ -12,7 +12,9 @@ import {
 import { router } from 'expo-router';
 import { useDb } from '@/lib/dbProvider';
 import { useProgramme } from '@/hooks/useProgramme';
-import { listExercises } from '@/lib/repositories/exercises';
+import { createExercise, listExercises, type ExerciseInput } from '@/lib/repositories/exercises';
+import { emit } from '@/lib/bus';
+import { ExerciseEditorSheet } from '@/components/ExerciseEditorSheet';
 import { colors, radius, spacing, typeScale } from '@/theme';
 import type { Exercise, ProgrammeSaveInput, ProgressionConfig } from '@/types';
 
@@ -106,6 +108,7 @@ export default function ProgrammeScreen() {
   const [name, setName] = useState('');
   const [days, setDays] = useState<DayForm[]>([]);
   const [picker, setPicker] = useState<{ dayKey: string; pKey: string } | null>(null);
+  const [createTarget, setCreateTarget] = useState<{ dayKey: string; pKey: string } | null>(null);
   const [search, setSearch] = useState('');
   const initialized = useRef(false);
 
@@ -262,6 +265,20 @@ export default function ProgrammeScreen() {
     e.name.toLowerCase().includes(search.toLowerCase()),
   );
 
+  const handleCreateExercise = async (input: ExerciseInput) => {
+    try {
+      const created = await createExercise(db, input);
+      emit('data-changed');
+      setExercises(await listExercises(db));
+      if (createTarget) {
+        updatePrescription(createTarget.dayKey, createTarget.pKey, { exercise_id: created.id });
+      }
+      setCreateTarget(null);
+    } catch (err) {
+      Alert.alert('Could not add exercise', err instanceof Error ? err.message : 'Unknown error');
+    }
+  };
+
   return (
     <View style={styles.root}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -353,37 +370,69 @@ export default function ProgrammeScreen() {
         </Pressable>
       </ScrollView>
 
-      <Modal visible={!!picker} animationType="slide" transparent onRequestClose={() => setPicker(null)}>
+      <Modal visible={!!picker} animationType="fade" transparent onRequestClose={() => setPicker(null)}>
         <View style={styles.pickerBackdrop}>
           <View style={styles.pickerSheet}>
+            <View style={styles.pickerHeader}>
+              <Text style={styles.pickerTitle}>Choose exercise</Text>
+              <Pressable onPress={() => { setPicker(null); setSearch(''); }}>
+                <Text style={styles.pickerClose}>✕</Text>
+              </Pressable>
+            </View>
             <TextInput
               value={search}
               onChangeText={setSearch}
               placeholder="Search exercises"
               placeholderTextColor={colors.textDim}
               style={styles.input}
+              autoFocus
             />
-            <ScrollView contentContainerStyle={styles.pickerList}>
-              {filteredExercises.map((e) => (
-                <Pressable
-                  key={e.id}
-                  style={styles.pickerRow}
-                  onPress={() => {
-                    if (picker) updatePrescription(picker.dayKey, picker.pKey, { exercise_id: e.id });
-                    setPicker(null);
-                    setSearch('');
-                  }}
-                >
-                  <Text style={styles.pickerName}>{e.name}</Text>
-                  <Text style={styles.pickerMeta}>
-                    {e.category} · {e.equipment}
-                  </Text>
-                </Pressable>
-              ))}
+            <ScrollView contentContainerStyle={styles.pickerList} keyboardShouldPersistTaps="handled">
+              {filteredExercises.length === 0 ? (
+                <Text style={styles.pickerEmpty}>
+                  No exercises match{search.trim() ? ` “${search.trim()}”` : ''}.
+                </Text>
+              ) : (
+                filteredExercises.map((e) => (
+                  <Pressable
+                    key={e.id}
+                    style={styles.pickerRow}
+                    onPress={() => {
+                      if (picker) updatePrescription(picker.dayKey, picker.pKey, { exercise_id: e.id });
+                      setPicker(null);
+                      setSearch('');
+                    }}
+                  >
+                    <Text style={styles.pickerName}>{e.name}</Text>
+                    <Text style={styles.pickerMeta}>
+                      {e.category} · {e.equipment}
+                    </Text>
+                  </Pressable>
+                ))
+              )}
             </ScrollView>
+            <Pressable
+              style={styles.pickerAdd}
+              onPress={() => {
+                if (picker) setCreateTarget(picker);
+                setPicker(null);
+                setSearch('');
+              }}
+            >
+              <Text style={styles.pickerAddText}>+ Add new exercise</Text>
+            </Pressable>
           </View>
         </View>
       </Modal>
+
+      {createTarget && (
+        <ExerciseEditorSheet
+          initial={null}
+          title="New exercise"
+          onSave={handleCreateExercise}
+          onClose={() => setCreateTarget(null)}
+        />
+      )}
     </View>
   );
 }
@@ -511,18 +560,52 @@ const styles = StyleSheet.create({
   pickerBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
+    padding: spacing.l,
   },
   pickerSheet: {
     backgroundColor: colors.surface,
-    borderTopLeftRadius: radius,
-    borderTopRightRadius: radius,
-    maxHeight: '80%',
+    borderRadius: radius,
+    maxHeight: '70%',
     padding: spacing.l,
     gap: spacing.m,
   },
+  pickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  pickerTitle: {
+    color: colors.text,
+    fontSize: typeScale.md,
+    fontWeight: '700',
+  },
+  pickerClose: {
+    color: colors.textDim,
+    fontSize: typeScale.md,
+    paddingHorizontal: spacing.s,
+  },
   pickerList: {
     gap: spacing.s,
+  },
+  pickerEmpty: {
+    color: colors.textDim,
+    fontSize: typeScale.sm,
+    textAlign: 'center',
+    padding: spacing.xl,
+  },
+  pickerAdd: {
+    borderColor: colors.primary,
+    borderWidth: 1,
+    borderRadius: radius,
+    padding: spacing.m,
+    alignItems: 'center',
+    marginTop: spacing.xs,
+  },
+  pickerAddText: {
+    color: colors.primary,
+    fontSize: typeScale.sm,
+    fontWeight: '600',
   },
   pickerRow: {
     backgroundColor: colors.surfaceAlt,
