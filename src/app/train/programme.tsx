@@ -214,6 +214,19 @@ export default function ProgrammeScreen() {
     setDays((prev) => prev.filter((d) => d.key !== dayKey));
   };
 
+  const setDayOfWeek = (dayKey: string, dow: number) => {
+    setDays((prev) => {
+      const target = prev.find((d) => d.key === dayKey);
+      if (!target || target.day_of_week === dow) return prev;
+      const next = prev.map((d) => {
+        if (d.key === dayKey) return { ...d, day_of_week: dow };
+        if (d.day_of_week === dow) return { ...d, day_of_week: target.day_of_week };
+        return d;
+      });
+      return [...next].sort((a, b) => a.day_of_week - b.day_of_week);
+    });
+  };
+
   const handleSave = async () => {
     try {
       if (days.some((d) => d.prescriptions.some((p) => !p.exercise_id))) {
@@ -284,13 +297,27 @@ export default function ProgrammeScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <Field label="Programme name" value={name} onChange={setName} />
 
-        {days.map((day) => (
+        {days.map((day, idx) => (
           <View key={day.key} style={styles.dayCard}>
             <View style={styles.dayHeader}>
-              <Text style={styles.dayName}>{WEEKDAYS[day.day_of_week]}</Text>
+              <Text style={styles.dayName}>Day {idx + 1}</Text>
               <Pressable onPress={() => removeDay(day.key)}>
                 <Text style={styles.remove}>Remove</Text>
               </Pressable>
+            </View>
+            <View style={styles.weekdayRow}>
+              {WEEKDAYS.map((w, i) => {
+                const active = i === day.day_of_week;
+                return (
+                  <Pressable
+                    key={w}
+                    onPress={() => setDayOfWeek(day.key, i)}
+                    style={[styles.weekdayChip, active && styles.weekdayChipActive]}
+                  >
+                    <Text style={[styles.weekdayChipText, active && styles.weekdayChipTextActive]}>{w}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
             <TextInput
               value={day.label}
@@ -491,6 +518,30 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: typeScale.md,
     fontWeight: '700',
+  },
+  weekdayRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  weekdayChip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.s,
+    paddingVertical: spacing.xs,
+  },
+  weekdayChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  weekdayChipText: {
+    color: colors.textDim,
+    fontSize: typeScale.xs,
+    fontWeight: '600',
+  },
+  weekdayChipTextActive: {
+    color: colors.bg,
   },
   prescription: {
     backgroundColor: colors.surfaceAlt,
