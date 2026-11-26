@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { router } from 'expo-router';
 import { useDb } from '@/lib/dbProvider';
 import {
   createExercise,
@@ -236,17 +237,20 @@ export default function LibraryScreen() {
 
       <ScrollView contentContainerStyle={styles.list}>
         {filtered.map((e) => (
-          <Pressable key={e.id} style={styles.row} onPress={() => setEditor({ mode: 'edit', exercise: e })}>
-            <View style={styles.rowText}>
+          <View key={e.id} style={styles.row}>
+            <Pressable style={styles.rowText} onPress={() => router.push(`/exercise/${e.id}`)}>
               <Text style={styles.name}>{e.name}</Text>
               <Text style={styles.meta}>
                 {e.category} · {e.equipment} · {e.pattern}
               </Text>
-            </View>
+            </Pressable>
+            <Pressable onPress={() => setEditor({ mode: 'edit', exercise: e })}>
+              <Text style={styles.edit}>Edit</Text>
+            </Pressable>
             <Pressable onPress={() => handleDelete(e)}>
               <Text style={styles.delete}>Delete</Text>
             </Pressable>
-          </Pressable>
+          </View>
         ))}
         {filtered.length === 0 && <Text style={styles.empty}>No exercises match.</Text>}
       </ScrollView>
@@ -319,6 +323,11 @@ const styles = StyleSheet.create({
   meta: {
     color: colors.textDim,
     fontSize: typeScale.xs,
+  },
+  edit: {
+    color: colors.primary,
+    fontSize: typeScale.xs,
+    marginLeft: spacing.m,
   },
   delete: {
     color: colors.red,

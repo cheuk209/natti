@@ -204,7 +204,13 @@ export default function WorkoutScreen() {
         return (
           <View key={ex.session.id} style={styles.card}>
             <View style={styles.cardHeader}>
-              <Text style={styles.exerciseName}>{ex.session.exercise_name}</Text>
+              {ex.session.exercise_id != null ? (
+                <Pressable onPress={() => router.push(`/exercise/${ex.session.exercise_id}`)}>
+                  <Text style={styles.exerciseName}>{ex.session.exercise_name}</Text>
+                </Pressable>
+              ) : (
+                <Text style={styles.exerciseName}>{ex.session.exercise_name}</Text>
+              )}
               <Text style={styles.target}>{formatTarget(ex.session)}</Text>
             </View>
             <SetLogger
