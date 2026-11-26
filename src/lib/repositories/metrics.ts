@@ -10,6 +10,17 @@ export async function getBodyweight(adapter: DbAdapter, date: string): Promise<n
   return rows.length ? Number(rows[0].value) : null;
 }
 
+/** Latest bodyweight on or before `date` (or the latest ever when no date is given). */
+export async function getLatestBodyweight(adapter: DbAdapter, date?: string): Promise<number | null> {
+  const rows = await adapter.getAllAsync<{ value: number }>(
+    date
+      ? `SELECT value FROM body_metrics WHERE metric = ? AND date <= ? ORDER BY date DESC LIMIT 1`
+      : `SELECT value FROM body_metrics WHERE metric = ? ORDER BY date DESC LIMIT 1`,
+    date ? ['bodyweight', date] : ['bodyweight'],
+  );
+  return rows.length ? Number(rows[0].value) : null;
+}
+
 export async function upsertBodyweight(adapter: DbAdapter, date: string, value: number): Promise<void> {
   const existing = await adapter.getAllAsync<{ id: string }>(
     'SELECT id FROM body_metrics WHERE date = ? AND metric = ?',

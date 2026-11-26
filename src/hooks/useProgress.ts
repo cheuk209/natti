@@ -5,7 +5,7 @@ import { todayLocal } from '@/lib/dates';
 import { volumeTrend, weeklyVolumes } from '@/lib/engines/analytics';
 import { goalStatus } from '@/lib/engines/goals';
 import { listGoals } from '@/lib/repositories/goals';
-import { getBodyweight } from '@/lib/repositories/metrics';
+import { getLatestBodyweight } from '@/lib/repositories/metrics';
 import { listCheckins } from '@/lib/repositories/recovery';
 import { listRuns } from '@/lib/repositories/runs';
 import { listAllExerciseHistory, listCompletedWorkoutVolume } from '@/lib/repositories/sessions';
@@ -32,7 +32,7 @@ async function load(db: DbAdapter): Promise<ProgressData> {
     listRuns(db),
     listAllExerciseHistory(db),
     listGoals(db),
-    getBodyweight(db, today),
+    getLatestBodyweight(db, today),
   ]);
 
   const sessions = volume.map((v) => ({ date: v.date, sets: v.sets }));
