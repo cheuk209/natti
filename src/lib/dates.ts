@@ -46,3 +46,8 @@ export function nowIso(): string {
   const d = new Date();
   return `${formatLocal(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
+
+/** Current instant as epoch milliseconds. */
+export function nowEpochMs(): number {
+  return Date.now();
+}
