@@ -203,17 +203,82 @@ export async function deleteWorkoutSession(adapter: DbAdapter, id: string): Prom
   await adapter.runAsync('DELETE FROM workout_sessions WHERE id = ?', [id]);
 }
 
-export async function getExerciseHistory(adapter: DbAdapter, exerciseId: string): Promise<ExerciseHistoryEntry[]> {
-  const rows = await adapter.getAllAsync<ExerciseSessionRow & { workout_date: string }>(
-    `SELECT ${ES_COLS.split(', ').map((c) => `es.${c}`).join(', ')}, ws.date AS workout_date
-     FROM exercise_sessions es JOIN workout_sessions ws ON ws.id = es.workout_session_id
-     WHERE es.exercise_id = ? ORDER BY ws.date DESC, es.position ASC`,
-    [exerciseId],
-  );
+type HistoryRow = ExerciseSessionRow & { workout_date: string };
+
+async function buildHistory(adapter: DbAdapter, rows: HistoryRow[]): Promise<ExerciseHistoryEntry[]> {
   const entries: ExerciseHistoryEntry[] = [];
   for (const r of rows) {
     const sets = await getSetRecordsByExerciseSession(adapter, r.id);
     entries.push({ session: mapExerciseSession(r), sets, date: r.workout_date });
   }
   return entries;
+}
+
+export async function getExerciseHistory(adapter: DbAdapter, exerciseId: string): Promise<ExerciseHistoryEntry[]> {
+  const rows = await adapter.getAllAsync<HistoryRow>(
+    `SELECT ${ES_COLS.split(', ').map((c) => `es.${c}`).join(', ')}, ws.date AS workout_date
+     FROM exercise_sessions es JOIN workout_sessions ws ON ws.id = es.workout_session_id
+     WHERE es.exercise_id = ? ORDER BY ws.date DESC, es.position ASC`,
+    [exerciseId],
+  );
+  return buildHistory(adapter, rows);
+}
+
+export async function listAllExerciseHistory(adapter: DbAdapter): Promise<ExerciseHistoryEntry[]> {
+  const rows = await adapter.getAllAsync<HistoryRow>(
+    `SELECT ${ES_COLS.split(', ').map((c) => `es.${c}`).join(', ')}, ws.date AS workout_date
+     FROM exercise_sessions es JOIN workout_sessions ws ON ws.id = es.workout_session_id
+     ORDER BY ws.date DESC, es.position ASC`,
+  );
+  return buildHistory(adapter, rows);
+}
+
+export async function listWorkoutSessions(
+  adapter: DbAdapter,
+  opts: { status?: WorkoutStatus; limit?: number } = {},
+): Promise<WorkoutSession[]> {
+  const where = opts.status ? ' WHERE status = ?' : '';
+  const params = opts.status ? [opts.status] : [];
+  const limit = opts.limit ? ` LIMIT ${opts.limit}` : '';
+  const rows = await adapter.getAllAsync<WorkoutRow>(
+    `SELECT ${WS_COLS} FROM workout_sessions${where} ORDER BY date DESC, started_at DESC${limit}`,
+    params,
+  );
+  return rows.map(mapWorkout);
+}
+
+export interface WorkoutVolumeSession {
+  id: string;
+  date: string;
+  sets: { reps: number | null; weight_kg: number | null; duration_sec: number | null }[];
+}
+
+/** One entry per completed workout session, with its set rows (empty when no sets logged). */
+export async function listCompletedWorkoutVolume(adapter: DbAdapter): Promise<WorkoutVolumeSession[]> {
+  const rows = await adapter.getAllAsync<{
+    id: string;
+    date: string;
+    reps: number | null;
+    weight_kg: number | null;
+    duration_sec: number | null;
+  }>(
+    `SELECT ws.id, ws.date, sr.reps, sr.weight_kg, sr.duration_sec
+     FROM workout_sessions ws
+     LEFT JOIN exercise_sessions es ON es.workout_session_id = ws.id
+     LEFT JOIN set_records sr ON sr.exercise_session_id = es.id
+     WHERE ws.status = 'completed'
+     ORDER BY ws.date, ws.id, es.position, sr.set_number`,
+  );
+  const map = new Map<string, WorkoutVolumeSession>();
+  for (const r of rows) {
+    let entry = map.get(r.id);
+    if (!entry) {
+      entry = { id: r.id, date: r.date, sets: [] };
+      map.set(r.id, entry);
+    }
+    if (r.reps != null || r.duration_sec != null) {
+      entry.sets.push({ reps: r.reps, weight_kg: r.weight_kg, duration_sec: r.duration_sec });
+    }
+  }
+  return [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
