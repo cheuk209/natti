@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import type { DbAdapter } from '@/lib/adapter';
 import { useDb } from '@/lib/dbProvider';
 import { useRefresh } from '@/hooks/useRefresh';
 import { useRuns } from '@/hooks/useRuns';
+import { useProgramme } from '@/hooks/useProgramme';
+import { useWorkoutSession } from '@/hooks/useWorkoutSession';
 import { listWorkoutSessions } from '@/lib/repositories/sessions';
 import { RunLogSheet, type RunLogInput } from '@/components/RunLogSheet';
 import { colors, radius, spacing, typeScale } from '@/theme';
-import type { RunSession, WorkoutSession } from '@/types';
+import type { ProgrammeDayWithPrescriptions, RunSession, WorkoutSession } from '@/types';
 
 interface HistoryRow {
   key: string;
@@ -32,7 +34,14 @@ function workoutStatus(status: WorkoutSession['status']): string {
   return 'Completed';
 }
 
-async function loadHistory(db: DbAdapter, runs: RunSession[]): Promise<HistoryRow[]> {
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+interface HistoryState {
+  rows: HistoryRow[];
+  inProgress: WorkoutSession | null;
+}
+
+async function loadHistory(db: DbAdapter, runs: RunSession[]): Promise<HistoryState> {
   const workouts = await listWorkoutSessions(db, { limit: 50 });
   const workoutRows: HistoryRow[] = workouts.map((w) => ({
     key: `w-${w.id}`,
@@ -52,30 +61,52 @@ async function loadHistory(db: DbAdapter, runs: RunSession[]): Promise<HistoryRo
     meta: `${formatDuration(r.duration_sec)}${r.distance_m ? ` · ${(r.distance_m / 1000).toFixed(2)} km` : ''}`,
     sortKey: `${r.date} ${r.created_at}`,
   }));
-  return [...workoutRows, ...runRows].sort((a, b) => b.sortKey.localeCompare(a.sortKey)).slice(0, 50);
+  const sorted = [...workoutRows, ...runRows].sort((a, b) => b.sortKey.localeCompare(a.sortKey)).slice(0, 50);
+  const inProgress = workouts.find((w) => w.status === 'in_progress') ?? null;
+  return { rows: sorted, inProgress };
 }
 
 export default function TrainScreen() {
   const db = useDb();
   const tick = useRefresh();
   const { runs, addRun } = useRuns(50);
-  const [rows, setRows] = useState<HistoryRow[]>([]);
+  const { tree } = useProgramme();
+  const { start } = useWorkoutSession();
+  const [history, setHistory] = useState<HistoryState>({ rows: [], inProgress: null });
   const [showRunLog, setShowRunLog] = useState(false);
+  const [startingDayId, setStartingDayId] = useState<string | null>(null);
+
+  const handleStart = async (day: ProgrammeDayWithPrescriptions) => {
+    if (startingDayId) return;
+    setStartingDayId(day.id);
+    try {
+      const id = await start(day);
+      router.push({ pathname: '/workout/[sessionId]', params: { sessionId: id } });
+    } catch (err) {
+      Alert.alert('Could not start workout', err instanceof Error ? err.message : 'Unknown error');
+    } finally {
+      setStartingDayId(null);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
     void loadHistory(db, runs).then((result) => {
-      if (!cancelled) setRows(result);
+      if (!cancelled) setHistory(result);
     });
     return () => {
       cancelled = true;
     };
   }, [db, runs, tick]);
 
+  const rows = history.rows;
+  const inProgress = history.inProgress;
+  const weekDays = (tree?.days ?? []).slice().sort((a, b) => a.day_of_week - b.day_of_week);
+
   return (
     <View style={styles.root}>
       <View style={styles.header}>
-        <Text style={styles.heading}>History</Text>
+        <Text style={styles.heading}>Train</Text>
         <View style={styles.headerActions}>
           <Pressable style={styles.ghostButton} onPress={() => router.push('/train/programme')}>
             <Text style={styles.ghostButtonText}>Programme</Text>
@@ -87,7 +118,52 @@ export default function TrainScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.list}>
-        {rows.length === 0 ? (
+        {inProgress && (
+          <Pressable
+            style={styles.resumeCard}
+            onPress={() =>
+              router.push({ pathname: '/workout/[sessionId]', params: { sessionId: inProgress.id } })
+            }
+          >
+            <View style={styles.dayRowText}>
+              <Text style={styles.dayRowTitle}>Workout in progress</Text>
+              <Text style={styles.rowMeta}>Started {inProgress.date} · tap to resume and finish it</Text>
+            </View>
+            <Text style={styles.chevron}>›</Text>
+          </Pressable>
+        )}
+
+        {weekDays.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>This week</Text>
+            {weekDays.map((day) => (
+              <View key={day.id} style={styles.dayRow}>
+                <View style={styles.dayRowText}>
+                  <Text style={styles.dayRowTitle}>
+                    {WEEKDAYS[day.day_of_week]} · {day.label}
+                  </Text>
+                  <Text style={styles.rowMeta}>
+                    {day.modality ? `${day.modality[0].toUpperCase() + day.modality.slice(1)} · ` : ''}
+                    {day.prescriptions.length} exercises
+                  </Text>
+                </View>
+                <Pressable
+                  style={[styles.startButton, startingDayId === day.id && styles.startButtonDisabled]}
+                  onPress={() => void handleStart(day)}
+                  disabled={startingDayId != null}
+                >
+                  <Text style={styles.startButtonText}>
+                    {startingDayId === day.id ? 'Starting…' : 'Start'}
+                  </Text>
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        )}
+
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>History</Text>
+          {rows.length === 0 ? (
           <Text style={styles.empty}>No workouts or runs yet.</Text>
         ) : (
           rows.map((row) =>
@@ -117,6 +193,7 @@ export default function TrainScreen() {
             ),
           )
         )}
+        </View>
       </ScrollView>
 
       <RunLogSheet
@@ -209,5 +286,57 @@ const styles = StyleSheet.create({
   chevron: {
     color: colors.textDim,
     fontSize: typeScale.lg,
+  },
+  section: {
+    gap: spacing.s,
+  },
+  sectionLabel: {
+    color: colors.textDim,
+    fontSize: typeScale.xs,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  resumeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surface,
+    borderColor: colors.primary,
+    borderWidth: 1,
+    borderRadius: radius,
+    padding: spacing.m,
+  },
+  dayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surface,
+    borderRadius: radius,
+    padding: spacing.m,
+  },
+  dayRowText: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  dayRowTitle: {
+    color: colors.text,
+    fontSize: typeScale.sm,
+    fontWeight: '600',
+  },
+  startButton: {
+    backgroundColor: colors.primary,
+    borderRadius: radius,
+    paddingHorizontal: spacing.l,
+    paddingVertical: spacing.s,
+    marginLeft: spacing.s,
+  },
+  startButtonDisabled: {
+    opacity: 0.6,
+  },
+  startButtonText: {
+    color: colors.bg,
+    fontSize: typeScale.sm,
+    fontWeight: '700',
   },
 });
