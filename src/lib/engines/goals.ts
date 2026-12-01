@@ -1,6 +1,6 @@
 import { addDays, isoWeekStart, type DateStr } from '@/lib/dates';
 import type { ExerciseHistoryEntry, GoalStatus, RunSession, UserGoal, WeekPoint } from '@/types';
-import { fiveKProgress } from './running-service';
+import { derivePaceSecPerKm, fiveKProgress } from './running-service';
 
 export interface GoalsContext {
   runs: RunSession[];
@@ -12,6 +12,18 @@ export interface GoalsContext {
 function clamp01(n: number): number {
   return Math.max(0, Math.min(1, n));
 }
+
+function fmtMinSec(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = Math.round(sec % 60);
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+export const GOAL_GUIDANCE: Record<string, string> = {
+  strict_pull_ups: 'Build submaximal volume, then gradually increase repetitions and reduce assistance.',
+  bench_kg_reps: 'Two weekly exposures: one strength-oriented and one volume-oriented.',
+  five_k_time: 'One aerobic session and one quality session each week.',
+};
 
 function bestStreak(weeks: { weekStart: DateStr; value: number }[], target: number): number {
   const sorted = [...weeks].sort((a, b) => a.weekStart.localeCompare(b.weekStart));
@@ -94,6 +106,76 @@ export function goalStatus(goal: UserGoal, ctx: GoalsContext): GoalStatus {
         progress: clamp01(best / bw),
         achieved,
         detail: achieved ? `Bench ${best}kg at ${bw}kg bodyweight` : `Best bench ${best}kg of ${bw}kg`,
+      };
+    }
+
+    case 'strict_pull_ups': {
+      const target = goal.target_value ?? 10;
+      let best = 0;
+      for (const e of ctx.exerciseSessions) {
+        if (e.session.pattern !== 'vertical_pull') continue;
+        if (e.session.equipment !== 'bodyweight' && e.session.equipment !== 'assisted') continue;
+        for (const s of e.sets) {
+          if (s.assistance_kg != null && s.assistance_kg > 0) continue;
+          if (s.reps != null) best = Math.max(best, s.reps);
+        }
+      }
+      const achieved = best >= target;
+      return {
+        progress: clamp01(best / target),
+        achieved,
+        detail: achieved ? `${best} strict pull-ups` : `Best ${best} of ${target} strict pull-ups`,
+      };
+    }
+
+    case 'bench_kg_reps': {
+      const target = goal.target_value ?? 85;
+      let best = 0;
+      for (const e of ctx.exerciseSessions) {
+        if (e.session.pattern !== 'horizontal_push' || e.session.equipment !== 'barbell') continue;
+        const name = e.session.exercise_name.toLowerCase();
+        if (!name.includes('bench')) continue;
+        // Flat barbell bench only: incline/decline/close-grip variants are different lifts.
+        if (name.includes('incline') || name.includes('decline') || name.includes('close')) continue;
+        for (const s of e.sets) {
+          if (s.weight_kg != null && s.reps != null && s.reps >= 2) best = Math.max(best, s.weight_kg);
+        }
+      }
+      const achieved = best >= target;
+      return {
+        progress: clamp01(best / target),
+        achieved,
+        detail: achieved ? `Bench ${best}kg` : `Best bench ${best}kg of ${target}kg`,
+      };
+    }
+
+    case 'five_k_time': {
+      const target = goal.target_value ?? 1680;
+      const targetPace = target / 5;
+      let bestPace: number | null = null;
+      let bestFiveKDuration: number | null = null;
+      for (const r of ctx.runs) {
+        // Only full-distance attempts count: a fast 1 km says nothing about a 5 km time.
+        if (r.distance_m == null || r.distance_m < 5000) continue;
+        if (bestFiveKDuration == null || r.duration_sec < bestFiveKDuration) bestFiveKDuration = r.duration_sec;
+        if (r.duration_sec <= target) {
+          return {
+            progress: 1,
+            achieved: true,
+            detail: `5 km in ${fmtMinSec(bestFiveKDuration ?? r.duration_sec)}`,
+          };
+        }
+        const pace = derivePaceSecPerKm(r);
+        if (pace != null && (bestPace == null || pace < bestPace)) bestPace = pace;
+      }
+      if (bestPace == null) {
+        return { progress: 0, achieved: false, detail: 'No 5 km runs yet' };
+      }
+      return {
+        // Cap below 1: the bar must never read as complete before the time is actually achieved.
+        progress: Math.min(clamp01(targetPace / bestPace), 0.99),
+        achieved: false,
+        detail: `Best 5 km pace ${fmtMinSec(bestPace)}/km (target ${fmtMinSec(targetPace)}/km)`,
       };
     }
 

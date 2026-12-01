@@ -15,10 +15,12 @@ import { useProgramme } from '@/hooks/useProgramme';
 import { createExercise, listExercises, type ExerciseInput } from '@/lib/repositories/exercises';
 import { emit } from '@/lib/bus';
 import { ExerciseEditorSheet } from '@/components/ExerciseEditorSheet';
+import { defaultRirTarget, INTENSITY_RULES, trainingTypeForModality } from '@/lib/intensity';
 import { colors, radius, spacing, typeScale } from '@/theme';
-import type { Exercise, ProgrammeSaveInput, ProgressionConfig } from '@/types';
+import type { DayModality, Exercise, ProgrammeSaveInput, ProgressionConfig } from '@/types';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const MODALITIES: DayModality[] = ['strength', 'ballistic', 'hypertrophy', 'conditioning'];
 
 interface PrescriptionForm {
   key: string;
@@ -41,6 +43,7 @@ interface DayForm {
   key: string;
   day_of_week: number;
   label: string;
+  modality: DayModality | null;
   prescriptions: PrescriptionForm[];
 }
 
@@ -131,6 +134,7 @@ export default function ProgrammeScreen() {
         key: d.id,
         day_of_week: d.day_of_week,
         label: d.label,
+        modality: d.modality ?? null,
         prescriptions: d.prescriptions.map((p) => {
           const cfg = p.progression_config;
           return {
@@ -181,7 +185,7 @@ export default function ProgrammeScreen() {
     if (free === -1) return;
     const firstExercise = exercises[0]?.id ?? '';
     setDays((prev) =>
-      [...prev, { key: `d-${Math.random().toString(36).slice(2)}`, day_of_week: free, label: 'Day', prescriptions: [makePrescription(firstExercise)] }].sort(
+      [...prev, { key: `d-${Math.random().toString(36).slice(2)}`, day_of_week: free, label: 'Day', modality: null, prescriptions: [makePrescription(firstExercise)] }].sort(
         (a, b) => a.day_of_week - b.day_of_week,
       ),
     );
@@ -214,6 +218,20 @@ export default function ProgrammeScreen() {
     setDays((prev) => prev.filter((d) => d.key !== dayKey));
   };
 
+  const setDayModality = (dayKey: string, modality: DayModality | null) => {
+    setDays((prev) =>
+      prev.map((d) => {
+        if (d.key !== dayKey) return d;
+        const dRir = defaultRirTarget(modality);
+        const prescriptions =
+          dRir != null
+            ? d.prescriptions.map((p) => (p.rirTarget.trim() === '' ? { ...p, rirTarget: String(dRir) } : p))
+            : d.prescriptions;
+        return { ...d, modality, prescriptions };
+      }),
+    );
+  };
+
   const setDayOfWeek = (dayKey: string, dow: number) => {
     setDays((prev) => {
       const target = prev.find((d) => d.key === dayKey);
@@ -240,6 +258,7 @@ export default function ProgrammeScreen() {
           .map((d) => ({
             day_of_week: d.day_of_week,
             label: d.label.trim() || WEEKDAYS[d.day_of_week],
+            modality: d.modality,
             prescriptions: d.prescriptions.map((p) => {
               const cfg: ProgressionConfig = {};
               const sets = numOrUndefined(p.sets);
@@ -326,6 +345,25 @@ export default function ProgrammeScreen() {
               placeholderTextColor={colors.textDim}
               style={styles.input}
             />
+
+            <View style={styles.modalityRow}>
+              {MODALITIES.map((m) => {
+                const active = day.modality === m;
+                return (
+                  <Pressable
+                    key={m}
+                    onPress={() => setDayModality(day.key, active ? null : m)}
+                    style={[styles.modalityChip, active && styles.modalityChipActive]}
+                  >
+                    <Text style={[styles.modalityChipText, active && styles.modalityChipTextActive]}>{m}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {(() => {
+              const type = trainingTypeForModality(day.modality);
+              return type ? <Text style={styles.modalityGuidance}>{INTENSITY_RULES[type].guidance}</Text> : null;
+            })()}
 
             {day.prescriptions.map((p, idx) => (
               <View key={p.key} style={styles.prescription}>
@@ -542,6 +580,34 @@ const styles = StyleSheet.create({
   },
   weekdayChipTextActive: {
     color: colors.bg,
+  },
+  modalityRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  modalityChip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.s,
+    paddingVertical: spacing.xs,
+  },
+  modalityChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  modalityChipText: {
+    color: colors.textDim,
+    fontSize: typeScale.xs,
+    fontWeight: '600',
+  },
+  modalityChipTextActive: {
+    color: colors.bg,
+  },
+  modalityGuidance: {
+    color: colors.textDim,
+    fontSize: typeScale.xs,
   },
   prescription: {
     backgroundColor: colors.surfaceAlt,

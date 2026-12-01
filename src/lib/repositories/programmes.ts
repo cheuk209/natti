@@ -2,6 +2,7 @@ import type { DbAdapter } from '@/lib/adapter';
 import { newId } from '@/lib/id';
 import { nowIso } from '@/lib/dates';
 import type {
+  DayModality,
   Exercise,
   ExercisePrescription,
   PrescriptionWithExercise,
@@ -28,6 +29,7 @@ interface DayRow {
   day_of_week: number;
   label: string;
   position: number;
+  modality: string | null;
 }
 
 interface PrescriptionRow {
@@ -50,6 +52,7 @@ function mapDay(r: DayRow): ProgrammeDay {
     day_of_week: r.day_of_week,
     label: r.label,
     position: r.position,
+    modality: (r.modality as DayModality | null) ?? null,
   };
 }
 
@@ -82,7 +85,7 @@ export async function getActiveProgrammeTree(adapter: DbAdapter): Promise<Progra
   if (!programme) return null;
 
   const days = await adapter.getAllAsync<DayRow>(
-    'SELECT id, programme_id, day_of_week, label, position FROM programme_days WHERE programme_id = ? ORDER BY day_of_week, position',
+    'SELECT id, programme_id, day_of_week, label, position, modality FROM programme_days WHERE programme_id = ? ORDER BY day_of_week, position',
     [programme.id],
   );
 
@@ -184,6 +187,14 @@ export async function saveProgramme(adapter: DbAdapter, input: ProgrammeSaveInpu
   });
 }
 
+export async function getProgrammeDay(adapter: DbAdapter, id: string): Promise<ProgrammeDay | null> {
+  const rows = await adapter.getAllAsync<DayRow>(
+    'SELECT id, programme_id, day_of_week, label, position, modality FROM programme_days WHERE id = ?',
+    [id],
+  );
+  return rows.length ? mapDay(rows[0]) : null;
+}
+
 async function insertDays(
   adapter: DbAdapter,
   programmeId: string,
@@ -192,8 +203,8 @@ async function insertDays(
   for (const day of days) {
     const dayId = newId();
     await adapter.runAsync(
-      'INSERT INTO programme_days (id, programme_id, day_of_week, label, position) VALUES (?, ?, ?, ?, ?)',
-      [dayId, programmeId, day.day_of_week, day.label, day.day_of_week],
+      'INSERT INTO programme_days (id, programme_id, day_of_week, label, position, modality) VALUES (?, ?, ?, ?, ?, ?)',
+      [dayId, programmeId, day.day_of_week, day.label, day.day_of_week, day.modality ?? null],
     );
     for (let i = 0; i < day.prescriptions.length; i++) {
       const p = day.prescriptions[i];

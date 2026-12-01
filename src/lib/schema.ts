@@ -117,7 +117,7 @@ export const TABLES: TableDef[] = [
   },
   {
     name: 'programme_days',
-    columns: ['id', 'programme_id', 'day_of_week', 'label', 'position'],
+    columns: ['id', 'programme_id', 'day_of_week', 'label', 'position', 'modality'],
   },
   {
     name: 'exercise_prescriptions',

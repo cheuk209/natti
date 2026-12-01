@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { INTENSITY_RULES, trainingTypeForModality } from '@/lib/intensity';
 import type { ProgrammeDayWithPrescriptions } from '@/types';
 import { colors, radius, spacing, typeScale } from '@/theme';
 
@@ -44,9 +45,18 @@ export function TodayWorkoutCard({
     );
   }
 
+  const trainingType = day.modality ? trainingTypeForModality(day.modality) : null;
+  const guidance = trainingType ? INTENSITY_RULES[trainingType].guidance : null;
+
   return (
     <View style={styles.card}>
       <Text style={styles.title}>{day.label}</Text>
+      {day.modality && (
+        <Text style={styles.modalityLabel}>
+          {day.modality[0].toUpperCase() + day.modality.slice(1)}
+        </Text>
+      )}
+      {guidance && <Text style={styles.subtitle}>{guidance}</Text>}
       <View style={styles.summary}>
         {day.prescriptions.map((p) => (
           <View key={p.id} style={styles.exerciseRow}>
@@ -81,6 +91,11 @@ const styles = StyleSheet.create({
   subtitle: {
     color: colors.textDim,
     fontSize: typeScale.sm,
+  },
+  modalityLabel: {
+    color: colors.text,
+    fontSize: typeScale.sm,
+    fontWeight: '600',
   },
   summary: {
     gap: spacing.s,

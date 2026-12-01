@@ -5,7 +5,7 @@ import type { ExerciseInput } from '@/lib/repositories/exercises';
 import type { Category, Equipment, Exercise, Pattern, ProgressionModel } from '@/types';
 
 const CATEGORIES: Category[] = ['push', 'pull', 'legs', 'core', 'mobility', 'cardio', 'full_body'];
-const EQUIPMENT: Equipment[] = ['barbell', 'dumbbell', 'cable', 'machine', 'bodyweight', 'assisted', 'band', 'none'];
+const EQUIPMENT: Equipment[] = ['barbell', 'dumbbell', 'cable', 'machine', 'bodyweight', 'assisted', 'band', 'none', 'medicine_ball', 'kettlebell'];
 const PATTERNS: Pattern[] = [
   'horizontal_push',
   'vertical_push',
@@ -21,6 +21,8 @@ const PATTERNS: Pattern[] = [
   'run',
   'elbow_flex',
   'elbow_ext',
+  'rotation',
+  'lateral_raise',
 ];
 const MODELS: ProgressionModel[] = ['double', 'assisted', 'fixed', 'weight', 'test_max', 'time_distance', 'manual'];
 const MUSCLES = ['chest', 'back', 'shoulders', 'triceps', 'biceps', 'quads', 'hamstrings', 'glutes', 'calves', 'core', 'grip', 'hips', 'traps'];

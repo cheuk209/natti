@@ -103,6 +103,32 @@ describe('db adapter', () => {
     ).rejects.toThrow(/Schema version mismatch/);
   });
 
+  it('imports a pre-upgrade backup (older schemaVersion, missing modality column)', async () => {
+    const db = await createTestDb();
+    await seedSample(db);
+    const payload = await exportData(db);
+
+    // Simulate a v1 backup taken before the modality migration.
+    const old = {
+      ...payload,
+      schemaVersion: CURRENT_MIGRATION_COUNT - 1,
+      data: {
+        ...payload.data,
+        programme_days: payload.data.programme_days.map((row) =>
+          Object.fromEntries(Object.entries(row).filter(([k]) => k !== 'modality')),
+        ),
+      },
+    };
+
+    const db2 = await createTestDb();
+    await importData(db2, old);
+    const days = await db2.getAllAsync<{ modality: string | null }>(
+      'SELECT modality FROM programme_days',
+    );
+    expect(days).toHaveLength(1);
+    expect(days[0]?.modality).toBeNull();
+  });
+
   it('malformed import rolls back and leaves old data intact', async () => {
     const db = await createTestDb();
     await seedSample(db);

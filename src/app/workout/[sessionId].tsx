@@ -14,6 +14,8 @@ import {
   listAllExerciseHistory,
 } from '@/lib/repositories/sessions';
 import { listExercises } from '@/lib/repositories/exercises';
+import { getProgrammeDay } from '@/lib/repositories/programmes';
+import { INTENSITY_RULES, trainingTypeForModality } from '@/lib/intensity';
 import { evaluateProgression } from '@/lib/engines/progression';
 import { ProgressionHint } from '@/components/ProgressionHint';
 import { RestTimer } from '@/components/RestTimer';
@@ -21,6 +23,7 @@ import { SetLogger } from '@/components/SetLogger';
 import { SubstituteSheet } from '@/components/SubstituteSheet';
 import { colors, radius, spacing, typeScale } from '@/theme';
 import type {
+  DayModality,
   Exercise,
   ExerciseHistoryEntry,
   ExerciseSession,
@@ -38,6 +41,7 @@ interface ExerciseView {
 interface WorkoutView {
   workout: WorkoutSession;
   exercises: ExerciseView[];
+  dayModality: DayModality | null;
 }
 
 function toPrescription(es: ExerciseSession): ProgressionPrescription {
@@ -77,6 +81,12 @@ async function loadWorkout(db: DbAdapter, sessionId: string): Promise<WorkoutVie
   const workout = await getWorkoutSession(db, sessionId);
   if (!workout) return null;
 
+  let dayModality: DayModality | null = null;
+  if (workout.programme_day_id) {
+    const day = await getProgrammeDay(db, workout.programme_day_id);
+    dayModality = day?.modality ?? null;
+  }
+
   const [esList, allSets, allHistory] = await Promise.all([
     getExerciseSessionsByWorkout(db, sessionId),
     getSetRecordsByWorkout(db, sessionId),
@@ -98,7 +108,7 @@ async function loadWorkout(db: DbAdapter, sessionId: string): Promise<WorkoutVie
     ),
   }));
 
-  return { workout, exercises };
+  return { workout, exercises, dayModality };
 }
 
 export default function WorkoutScreen() {
@@ -185,6 +195,12 @@ export default function WorkoutScreen() {
           {view.workout.status === 'completed' ? 'Completed' : 'Abandoned'} session
         </Text>
       )}
+
+      {(() => {
+        const type = trainingTypeForModality(view.dayModality);
+        const guidance = type ? INTENSITY_RULES[type].guidance : null;
+        return guidance ? <Text style={styles.dayGuidance}>{guidance}</Text> : null;
+      })()}
 
       {rest && !readOnly && (
         <RestTimer startedAt={rest.startedAt} durationSec={rest.durationSec} onSkip={() => setRest(null)} />
@@ -284,6 +300,10 @@ const styles = StyleSheet.create({
     color: colors.textDim,
     fontSize: typeScale.sm,
     textAlign: 'center',
+  },
+  dayGuidance: {
+    color: colors.textDim,
+    fontSize: typeScale.sm,
   },
   card: {
     backgroundColor: colors.surface,

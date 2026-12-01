@@ -1,7 +1,11 @@
 import type { DbAdapter } from './adapter';
 import { DDL_M1 } from './schema';
 
-export const MIGRATIONS: string[] = [DDL_M1];
+export const DDL_M2 = `
+ALTER TABLE programme_days ADD COLUMN modality TEXT;
+`;
+
+export const MIGRATIONS: string[] = [DDL_M1, DDL_M2];
 
 export const CURRENT_MIGRATION_COUNT = MIGRATIONS.length;
 

@@ -1,7 +1,7 @@
 import type { DateStr } from '@/lib/dates';
 
 export type Category = 'push' | 'pull' | 'legs' | 'core' | 'mobility' | 'cardio' | 'full_body';
-export type Equipment = 'barbell' | 'dumbbell' | 'cable' | 'machine' | 'bodyweight' | 'assisted' | 'band' | 'none';
+export type Equipment = 'barbell' | 'dumbbell' | 'cable' | 'machine' | 'bodyweight' | 'assisted' | 'band' | 'none' | 'medicine_ball' | 'kettlebell';
 export type Pattern =
   | 'horizontal_push'
   | 'vertical_push'
@@ -16,10 +16,13 @@ export type Pattern =
   | 'walk'
   | 'run'
   | 'elbow_flex'
-  | 'elbow_ext';
+  | 'elbow_ext'
+  | 'rotation'
+  | 'lateral_raise';
 export type ProgressionModel = 'double' | 'assisted' | 'fixed' | 'weight' | 'test_max' | 'time_distance' | 'manual';
 export type WorkoutStatus = 'in_progress' | 'completed' | 'abandoned';
 export type RunType = 'easy' | 'interval';
+export type DayModality = 'strength' | 'ballistic' | 'hypertrophy' | 'conditioning';
 export type VolumeTrend = 'up' | 'down' | 'flat' | 'none';
 
 export interface ProgressionConfig {
@@ -58,6 +61,7 @@ export interface ProgrammeDay {
   day_of_week: number; // Mon=0 .. Sun=6
   label: string;
   position: number;
+  modality: DayModality | null;
 }
 
 export interface ExercisePrescription {
@@ -250,6 +254,7 @@ export interface ProgrammeSaveInput {
   days: {
     day_of_week: number;
     label: string;
+    modality: DayModality | null;
     prescriptions: {
       exercise_id: string;
       progression_config: ProgressionConfig;

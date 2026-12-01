@@ -33,8 +33,15 @@ export async function importData(adapter: DbAdapter, raw: unknown): Promise<void
   if (!payload || typeof payload !== 'object' || payload.app !== 'natti') {
     throw new Error('Not a Natti export file');
   }
-  if (payload.schemaVersion !== CURRENT_MIGRATION_COUNT) {
-    throw new Error(`Schema version mismatch: expected ${CURRENT_MIGRATION_COUNT}, got ${String(payload.schemaVersion)}`);
+  // Accept older payloads — migrations only append nullable columns, and the row mapper below
+  // inserts null for missing keys — but reject newer ones, which may use unknown columns.
+  if (
+    typeof payload.schemaVersion !== 'number' ||
+    payload.schemaVersion > CURRENT_MIGRATION_COUNT
+  ) {
+    throw new Error(
+      `Schema version mismatch: expected at most ${CURRENT_MIGRATION_COUNT}, got ${String(payload.schemaVersion)}`,
+    );
   }
   const data = payload.data;
   if (!data || typeof data !== 'object') {

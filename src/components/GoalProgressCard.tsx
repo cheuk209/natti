@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import type { GoalWithStatus } from '@/hooks/useProgress';
+import { GOAL_GUIDANCE } from '@/lib/engines/goals';
 import { colors, radius, spacing, typeScale } from '@/theme';
 
 export function GoalProgressCard({ goals }: { goals: GoalWithStatus[] }) {
@@ -30,6 +31,9 @@ export function GoalProgressCard({ goals }: { goals: GoalWithStatus[] }) {
                 />
               </View>
               <Text style={styles.detail}>{status.detail}</Text>
+              {GOAL_GUIDANCE[goal.goal_type] && (
+                <Text style={styles.guidance}>{GOAL_GUIDANCE[goal.goal_type]}</Text>
+              )}
             </View>
           );
         })
@@ -88,5 +92,10 @@ const styles = StyleSheet.create({
   detail: {
     color: colors.textDim,
     fontSize: typeScale.xs,
+  },
+  guidance: {
+    color: colors.textDim,
+    fontSize: typeScale.xs,
+    fontStyle: 'italic',
   },
 });

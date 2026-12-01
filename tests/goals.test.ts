@@ -94,4 +94,114 @@ describe('goals engine', () => {
     expect(s.achieved).toBe(true);
     expect(s.progress).toBe(1);
   });
+
+  it('strict_pull_ups is achieved at target unbroken reps', () => {
+    const entry = makeHistory('2024-01-08', [makeSet({ reps: 10, assistance_kg: null })], {
+      pattern: 'vertical_pull',
+      equipment: 'bodyweight',
+    });
+    const s = goalStatus(goal('strict_pull_ups', 10), { runs: [], exerciseSessions: [entry], weeklyVolumes: [] });
+    expect(s.achieved).toBe(true);
+    expect(s.progress).toBe(1);
+  });
+
+  it('strict_pull_ups tracks best unassisted unbroken set', () => {
+    const strict = makeHistory('2024-01-08', [makeSet({ reps: 6, assistance_kg: null })], {
+      pattern: 'vertical_pull',
+      equipment: 'bodyweight',
+    });
+    const assistedZero = makeHistory('2024-01-15', [makeSet({ reps: 4, assistance_kg: 0 })], {
+      pattern: 'vertical_pull',
+      equipment: 'assisted',
+    });
+    const s = goalStatus(goal('strict_pull_ups', 10), {
+      runs: [],
+      exerciseSessions: [strict, assistedZero],
+      weeklyVolumes: [],
+    });
+    expect(s.achieved).toBe(false);
+    expect(s.progress).toBeCloseTo(0.6, 5);
+  });
+
+  it('bench_kg_reps tracks best weight on bench sets with at least 2 reps', () => {
+    const entry = makeHistory(
+      '2024-01-08',
+      [makeSet({ weight_kg: 80, reps: 3 }), makeSet({ weight_kg: 90, reps: 1 })],
+      { pattern: 'horizontal_push', equipment: 'barbell', exercise_name: 'Barbell Bench Press' },
+    );
+    const s = goalStatus(goal('bench_kg_reps', 85), { runs: [], exerciseSessions: [entry], weeklyVolumes: [] });
+    expect(s.achieved).toBe(false);
+    expect(s.progress).toBeCloseTo(80 / 85, 5);
+  });
+
+  it('bench_kg_reps is achieved at target weight', () => {
+    const entry = makeHistory('2024-01-08', [makeSet({ weight_kg: 85, reps: 2 })], {
+      pattern: 'horizontal_push',
+      equipment: 'barbell',
+      exercise_name: 'Barbell Bench Press',
+    });
+    const s = goalStatus(goal('bench_kg_reps', 85), { runs: [], exerciseSessions: [entry], weeklyVolumes: [] });
+    expect(s.achieved).toBe(true);
+  });
+
+  it('five_k_time is achieved when a 5k+ run finishes within target', () => {
+    const s = goalStatus(goal('five_k_time', 1680), {
+      runs: [makeRun({ distance_m: 5000, duration_sec: 1500 })],
+      exerciseSessions: [],
+      weeklyVolumes: [],
+    });
+    expect(s.achieved).toBe(true);
+    expect(s.progress).toBe(1);
+  });
+
+  it('five_k_time progress is pace-based before achievement', () => {
+    const s = goalStatus(goal('five_k_time', 1680), {
+      runs: [makeRun({ distance_m: 5000, duration_sec: 2100 })],
+      exerciseSessions: [],
+      weeklyVolumes: [],
+    });
+    expect(s.achieved).toBe(false);
+    // 2100s / 5km = 420s/km; target 1680s / 5km = 336s/km => 0.8
+    expect(s.progress).toBeCloseTo(0.8, 5);
+  });
+
+  it('five_k_time ignores short fast runs until a full 5 km is attempted', () => {
+    const s = goalStatus(goal('five_k_time', 1680), {
+      runs: [makeRun({ distance_m: 1000, duration_sec: 300 })],
+      exerciseSessions: [],
+      weeklyVolumes: [],
+    });
+    expect(s.achieved).toBe(false);
+    expect(s.progress).toBe(0);
+  });
+
+  it('five_k_time progress never reads complete before the time is achieved', () => {
+    const s = goalStatus(goal('five_k_time', 1680), {
+      runs: [makeRun({ distance_m: 10000, duration_sec: 3312 })],
+      exerciseSessions: [],
+      weeklyVolumes: [],
+    });
+    expect(s.achieved).toBe(false);
+    expect(s.progress).toBeLessThan(1);
+  });
+
+  it('bench_kg_reps ignores bench variants (incline/close-grip)', () => {
+    const flat = makeHistory('2024-01-08', [makeSet({ weight_kg: 80, reps: 3 })], {
+      pattern: 'horizontal_push',
+      equipment: 'barbell',
+      exercise_name: 'Barbell Bench Press',
+    });
+    const incline = makeHistory('2024-01-09', [makeSet({ weight_kg: 95, reps: 3 })], {
+      pattern: 'horizontal_push',
+      equipment: 'barbell',
+      exercise_name: 'Incline Bench Press',
+    });
+    const s = goalStatus(goal('bench_kg_reps', 85), {
+      runs: [],
+      exerciseSessions: [flat, incline],
+      weeklyVolumes: [],
+    });
+    expect(s.achieved).toBe(false);
+    expect(s.progress).toBeCloseTo(80 / 85, 5);
+  });
 });

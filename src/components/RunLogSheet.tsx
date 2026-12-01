@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { todayLocal } from '@/lib/dates';
+import { INTENSITY_RULES, trainingTypeForRun } from '@/lib/intensity';
 import type { RunType } from '@/types';
 import { colors, radius, spacing, typeScale } from '@/theme';
 
@@ -93,6 +94,7 @@ export function RunLogSheet({
               </Pressable>
             ))}
           </View>
+          <Text style={styles.guidance}>{INTENSITY_RULES[trainingTypeForRun(runType)].guidance}</Text>
 
           <Text style={styles.label}>Duration (mm:ss)</Text>
           <TextInput
@@ -205,6 +207,10 @@ const styles = StyleSheet.create({
   },
   segmentTextActive: {
     color: colors.bg,
+  },
+  guidance: {
+    color: colors.textDim,
+    fontSize: typeScale.xs,
   },
   submit: {
     backgroundColor: colors.primary,
